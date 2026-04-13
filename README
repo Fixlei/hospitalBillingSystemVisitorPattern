@@ -1,0 +1,103 @@
+# Visitor Pattern — Healthcare & IT Services Examples
+
+## What is the Visitor Pattern?
+
+The Visitor pattern lets you **add new operations to existing class hierarchies without modifying those classes**. It separates *what you do* (the operation) from *what you do it to* (the data structure).
+
+**Use it when:**
+- Your element types (data classes) are **stable** — you rarely add new types.
+- Your operations are **volatile** — you frequently add new ways to process the data.
+- You want to avoid polluting data classes with unrelated logic (billing, auditing, reporting, exporting...).
+
+## Project Structure
+
+```
+visitor-pattern/
+├── README.md
+│
+├── healthcare/
+│   ├── MedicalService.java            # Element interface
+│   ├── MedicalServiceVisitor.java     # Visitor interface
+│   │
+│   ├── Consultation.java              # Concrete Element
+│   ├── LabTest.java                   # Concrete Element
+│   ├── Surgery.java                   # Concrete Element
+│   │
+│   ├── BillingVisitor.java            # Concrete Visitor — calculates patient bill
+│   ├── InsuranceVisitor.java          # Concrete Visitor — calculates coverage
+│   │
+│   └── HealthcareDemo.java            # Main — runs both visitors
+│
+└── itservices/
+    ├── InfraResource.java             # Element interface
+    ├── InfraVisitor.java              # Visitor interface
+    │
+    ├── Server.java                    # Concrete Element
+    ├── Database.java                  # Concrete Element
+    ├── CloudStorage.java              # Concrete Element
+    │
+    ├── CostEstimationVisitor.java     # Concrete Visitor — monthly cost
+    ├── SecurityAuditVisitor.java      # Concrete Visitor — compliance check
+    │
+    └── ITServicesDemo.java            # Main — runs both visitors
+```
+
+## How Double Dispatch Works
+
+The "trick" behind Visitor is **double dispatch** — the operation that runs depends on *both* the element type *and* the visitor type.
+
+```
+Step 1: client calls       service.accept(billingVisitor)
+Step 2: Consultation.accept → calls visitor.visit(this)
+Step 3: Java resolves       visit(Consultation) at compile time
+        because "this" inside Consultation is type Consultation
+```
+
+Without Visitor, you would need `instanceof` checks:
+
+```java
+// BAD — violates Open-Closed Principle
+if (service instanceof Consultation) { ... }
+else if (service instanceof LabTest) { ... }
+else if (service instanceof Surgery) { ... }
+// Every new service type = edit this chain
+// Every new operation = duplicate this chain
+```
+
+With Visitor, each new operation is a new class. Each new element type adds one method to the Visitor interface. Clean separation.
+
+## Healthcare Example
+
+**Elements (stable):** Consultation, LabTest, Surgery — these represent the core medical services a hospital offers. They rarely change.
+
+**Visitors (volatile):**
+- `BillingVisitor` — Calculates patient bill. Each service type has different pricing logic (per-minute rate, flat fee, risk-adjusted cost).
+- `InsuranceVisitor` — Calculates insurance coverage. Different coverage percentages per service type (80% consultation, 90% lab, 70% surgery).
+
+**Adding a new operation:** Need an `AuditVisitor` that checks regulatory compliance? Create one class, implement three `visit()` methods. Zero changes to Consultation, LabTest, or Surgery.
+
+## IT Services Example
+
+**Elements (stable):** Server, Database, CloudStorage — these represent infrastructure resources. The types of resources a company manages are well-defined.
+
+**Visitors (volatile):**
+- `CostEstimationVisitor` — Calculates monthly cost. Pricing depends on resource type (CPU/RAM for servers, storage + encryption for databases, region-based for cloud).
+- `SecurityAuditVisitor` — Checks compliance. Each resource type has different security rules (firewall for servers, encryption for databases, region policy for storage).
+
+**Adding a new operation:** Need a `CapacityReportVisitor`? One new class. No existing code touched.
+
+## When NOT to Use Visitor
+
+- If your element types change frequently (new services, new resource types), Visitor forces you to update every existing Visitor class. In that case, polymorphism with virtual methods is simpler.
+- If you only have one or two operations, Visitor adds unnecessary complexity.
+- If the operation logic is the same across all element types, you do not need type-specific dispatch.
+
+## Connection to pattern design concepts
+
+| design pattern Concept | How It Appears in Visitor |
+|---|---|
+| Open-Closed Principle | New operations = new Visitor class, no edits to elements |
+| Interface Segregation | Element interface has only `accept()`; Visitor has one method per type |
+| Double Dispatch | `accept()` + overloaded `visit()` resolves the right method at runtime |
+| Decorator (Lab 10) | Both patterns add behavior without modifying existing classes — Decorator wraps, Visitor dispatches |
+| Command (Lab 7-9) | Both encapsulate operations as objects — Command encapsulates one action, Visitor encapsulates one action across multiple types |
